@@ -38,6 +38,7 @@ NAV = [
     ("admin_returns", "Returns & reviews", "↺", ADMINS),
     ("admin_inquiries", "Bulk inquiries", "✉", ADMINS),
     ("admin_cod", "COD settings", "₹", ADMINS),
+    ("admin_branding", "Branding", "✿", ADMINS),
     ("admin_analytics", "Analytics & GST", "▲", ADMINS),
     ("admin_audit", "Audit trail", "☰", ADMINS),
     ("admin_staff", "Staff access", "☺", ("superadmin",)),
@@ -783,6 +784,32 @@ def cod_admin(request):
     query = {"pincode": {"$regex": "^" + re.escape(term)}} if term else {}
     return admin_render(request, "adminpanel/cod.html", {"cod": cod_settings(), "pins": list(d.serviceable_pincodes.find(query).sort("pincode", 1).limit(500)),
         "active_count": d.serviceable_pincodes.count_documents({"active": True}), "q": term}, "admin_cod")
+
+
+# ---------------------------------------------------------------- branding (logo & favicon)
+
+@role_required(*ADMINS)
+def branding(request):
+    from .services import branding_settings, save_brand_asset, remove_brand_asset, BRAND_KINDS
+    if request.method == "POST":
+        action, kind = request.POST.get("action", ""), request.POST.get("kind", "")
+        if kind not in BRAND_KINDS:
+            messages.error(request, "Unknown branding item.")
+        elif action == "upload":
+            upload = request.FILES.get("file")
+            if not upload:
+                messages.error(request, "Choose an image file to upload.")
+            else:
+                try:
+                    save_brand_asset(kind, upload, request.staff["_id"])
+                    messages.success(request, f"{kind.title()} updated. It now shows on the store and the admin panel.")
+                except ValueError as exc:
+                    messages.error(request, str(exc))
+        elif action == "remove":
+            remove_brand_asset(kind, request.staff["_id"])
+            messages.success(request, f"{kind.title()} removed." + (" The text logo is shown again." if kind == "logo" else ""))
+        return redirect("admin_branding")
+    return admin_render(request, "adminpanel/branding.html", {"branding": branding_settings(fresh=True)}, "admin_branding")
 
 
 # ---------------------------------------------------------------- analytics & GST

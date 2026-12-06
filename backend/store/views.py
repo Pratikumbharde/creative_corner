@@ -7,7 +7,7 @@ from pymongo.errors import DuplicateKeyError
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.hashers import make_password, check_password
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, Http404
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -721,3 +721,18 @@ def cron_job(request, job):
         products,admins=send_low_stock_digest()
         return HttpResponse(f"{products} low-stock products, {admins} admins emailed",content_type="text/plain")
     return HttpResponse(status=404)
+
+
+def brand_asset(request, kind):
+    """Public logo / favicon uploaded in Admin → Branding. Versioned URLs (?v=) are cached for a year."""
+    from .services import load_brand_asset
+    if kind not in ("logo", "favicon"):
+        raise Http404
+    data, content_type = load_brand_asset(kind)
+    if not data:
+        if kind == "favicon":
+            return HttpResponse(status=204)  # no favicon uploaded yet: answer quietly instead of 404 noise
+        raise Http404
+    response = HttpResponse(data, content_type=content_type)
+    response["Cache-Control"] = "public, max-age=31536000, immutable" if request.GET.get("v") else "public, max-age=300"
+    return response

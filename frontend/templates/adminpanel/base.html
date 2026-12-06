@@ -6,11 +6,12 @@
   <meta name="robots" content="noindex,nofollow">
   <title>{% block title %}Admin{% endblock %} · {{ store_name }} Admin</title>
   <link rel="stylesheet" href="{% static 'css/admin.css' %}">
+  {% if brand_favicon_v %}<link rel="icon" href="{% url 'brand_asset' 'favicon' %}?v={{ brand_favicon_v }}">{% endif %}
 </head>
 <body class="adm">
   <input type="checkbox" id="nav-toggle" class="nav-toggle" hidden>
   <aside class="adm-side">
-    <a class="adm-brand" href="{% url 'admin_dashboard' %}">creative<span>corner.</span><small>Admin panel</small></a>
+    <a class="adm-brand" href="{% url 'admin_dashboard' %}">{% if brand_logo_v %}<img class="brand-logo" src="{% url 'brand_asset' 'logo' %}?v={{ brand_logo_v }}" alt="{{ store_name }}">{% else %}creative<span>corner.</span>{% endif %}<small>Admin panel</small></a>
     <nav class="adm-nav">
       {% for item in nav %}
         <a href="{{ item.url }}" class="{% if item.active %}active{% endif %}"><i>{{ item.icon }}</i><span>{{ item.label }}</span>{% if item.badge %}<b class="badge">{{ item.badge }}</b>{% endif %}</a>

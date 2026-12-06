@@ -6,10 +6,11 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Staff sign in · {{ store_name }} Admin</title>
   <link rel="stylesheet" href="{% static 'css/admin.css' %}">
+  {% if brand_favicon_v %}<link rel="icon" href="{% url 'brand_asset' 'favicon' %}?v={{ brand_favicon_v }}">{% endif %}
 </head>
 <body class="adm-login-page">
   <div class="adm-login">
-    <div class="adm-brand dark">creative<span>corner.</span><small>Admin panel</small></div>
+    <div class="adm-brand dark">{% if brand_logo_v %}<img class="brand-logo" src="{% url 'brand_asset' 'logo' %}?v={{ brand_logo_v }}" alt="{{ store_name }}">{% else %}creative<span>corner.</span>{% endif %}<small>Admin panel</small></div>
     <h1>Staff sign in</h1>
     <p class="muted">For store admins, merchandisers and fulfillment staff.</p>
     {% if messages %}{% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}

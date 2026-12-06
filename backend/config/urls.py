@@ -4,6 +4,8 @@ from store import views, admin_views as A
 urlpatterns = [
     # ---------------- storefront
     path("", views.home, name="home"),
+    path("favicon.ico", views.brand_asset, {"kind": "favicon"}, name="favicon"),
+    path("brand/<slug:kind>/", views.brand_asset, name="brand_asset"),
     path("search/", views.search, name="search"),
     path("category/<slug:slug>/", views.category, name="category"),
     path("events/<slug:slug>/", views.event_page, name="event_page"),
@@ -75,6 +77,7 @@ urlpatterns = [
     path("admin-panel/inquiries/", A.inquiries, name="admin_inquiries"),
     path("admin-panel/inquiries/<str:inquiry_id>/", A.update_inquiry, name="update_inquiry"),
     path("admin-panel/cod/", A.cod_admin, name="admin_cod"),
+    path("admin-panel/branding/", A.branding, name="admin_branding"),
     path("admin-panel/analytics/", A.analytics, name="admin_analytics"),
     path("admin-panel/gst-register/", A.gst_register, name="gst_register"),
     path("admin-panel/audit/", A.audit_logs, name="admin_audit"),

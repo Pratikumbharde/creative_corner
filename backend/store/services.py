@@ -332,3 +332,77 @@ def load_evidence(file_id):
         return f.read(),(f.content_type or "image/jpeg")
     except Exception:
         return None,None
+
+
+# ---------------------------------------------------------------- store branding (logo & favicon, managed from Admin → Branding)
+# Files live in GridFS because Vercel has no persistent disk. SVG is refused on purpose: it can carry script.
+BRAND_KINDS = {
+    "logo": {"max_bytes": 2 * 1024 * 1024, "formats": ("png", "jpeg", "webp", "gif")},
+    "favicon": {"max_bytes": 512 * 1024, "formats": ("png", "ico", "jpeg", "webp", "gif")},
+}
+BRAND_CONTENT_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif", "ico": "image/x-icon"}
+_branding_cache = {"value": None, "at": 0.0}
+
+
+def branding_settings(fresh=False):
+    """{'logo_id', 'logo_v', 'favicon_id', 'favicon_v', ...}; cached for 30 s per process to keep page loads to one query."""
+    import time
+    if not fresh and _branding_cache["value"] is not None and time.monotonic() - _branding_cache["at"] < 30:
+        return _branding_cache["value"]
+    try:
+        value = db().store_settings.find_one({"key": "branding"}) or {}
+    except Exception:
+        value = _branding_cache["value"] or {}
+    _branding_cache.update(value=value, at=time.monotonic())
+    return value
+
+
+def save_brand_asset(kind, upload, actor_id):
+    import gridfs
+    from PIL import Image
+    rules = BRAND_KINDS[kind]
+    data = upload.read()
+    if not data:
+        raise ValueError("Choose an image file to upload.")
+    if len(data) > rules["max_bytes"]:
+        raise ValueError(f"The {kind} must be {rules['max_bytes'] // 1024} KB or smaller.")
+    try:
+        img = Image.open(io.BytesIO(data)); img.verify(); fmt = (img.format or "").lower()
+        width, height = Image.open(io.BytesIO(data)).size
+    except Exception:
+        raise ValueError(f"The {kind} must be an image file ({', '.join(f.upper() for f in rules['formats'])}).")
+    if fmt not in rules["formats"]:
+        raise ValueError(f"The {kind} must be {', '.join(f.upper() for f in rules['formats'])}. SVG is not supported.")
+    fs = gridfs.GridFS(db(), collection="branding")
+    file_id = fs.put(data, filename=f"{kind}.{fmt}", content_type=BRAND_CONTENT_TYPES[fmt], uploaded_at=now())
+    old = db().store_settings.find_one_and_update({"key": "branding"}, {"$set": {
+        f"{kind}_id": str(file_id), f"{kind}_v": str(file_id)[-8:], f"{kind}_size": [width, height],
+        "updated_at": now(), "updated_by": str(actor_id)}}, upsert=True)
+    if old and old.get(f"{kind}_id"):
+        try: fs.delete(ObjectId(old[f"{kind}_id"]))
+        except Exception: pass
+    branding_settings(fresh=True)
+    audit(actor_id, f"branding.{kind}_uploaded", "settings", "branding", {"format": fmt, "size": [width, height]})
+
+
+def remove_brand_asset(kind, actor_id):
+    import gridfs
+    old = db().store_settings.find_one_and_update({"key": "branding"}, {"$unset": {f"{kind}_id": "", f"{kind}_v": "", f"{kind}_size": ""},
+        "$set": {"updated_at": now(), "updated_by": str(actor_id)}})
+    if old and old.get(f"{kind}_id"):
+        try: gridfs.GridFS(db(), collection="branding").delete(ObjectId(old[f"{kind}_id"]))
+        except Exception: pass
+    branding_settings(fresh=True)
+    audit(actor_id, f"branding.{kind}_removed", "settings", "branding")
+
+
+def load_brand_asset(kind):
+    import gridfs
+    file_id = branding_settings().get(f"{kind}_id")
+    if not file_id:
+        return None, None
+    try:
+        f = gridfs.GridFS(db(), collection="branding").get(ObjectId(file_id))
+        return f.read(), (f.content_type or "image/png")
+    except Exception:
+        return None, None
